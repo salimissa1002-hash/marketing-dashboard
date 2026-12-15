@@ -1,0 +1,41 @@
+name: Refresh dashboard data
+
+on:
+  schedule:
+    - cron: "7 4 * * *"   # every day at 04:07 UTC (about 6-7 AM in Beirut)
+  workflow_dispatch:       # lets you also run it by hand
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      GHL_API_KEY: ${{ secrets.GHL_API_KEY }}
+      GHL_LOCATION_ID: ${{ secrets.GHL_LOCATION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare an empty .env (the keys come from GitHub secrets)
+        run: touch .env
+
+      - name: Download the data from GHL (read only)
+        run: node explore.mjs
+
+      - name: Clean the data
+        run: node clean.mjs
+
+      - name: Calculate the numbers and run the checks
+        run: node build-data.mjs
+
+      - name: Save the new data file
+        run: |
+          git config user.name "dashboard-bot"
+          git config user.email "dashboard-bot@users.noreply.github.com"
+          git add public/data.json
+          git diff --staged --quiet || (git commit -m "Daily data refresh" && git push)
