@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Marketing Performance Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f7fb; --card: #ffffff; --text: #1f2937; --muted: #6b7280;
+      --line: #e5e7eb; --accent: #4f46e5;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+    header { background: var(--accent); color: #fff; padding: 32px 20px; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header h1 { margin: 0 0 6px; font-size: 28px; }
+    header p { margin: 0; opacity: 0.9; }
+    .meta { margin-top: 14px; font-size: 14px; opacity: 0.85; }
+    .filterbar { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 20px; }
+    .filterbar .wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+    .filterbar label { font-size: 13px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .filterbar select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; background: #fff; color: var(--text); }
+    .filterbar .hint { font-size: 13px; color: var(--muted); }
+    main { padding: 24px 20px 60px; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px; margin-bottom: 24px; }
+    .step { display: inline-block; background: #eef2ff; color: var(--accent); font-weight: 600; font-size: 13px; padding: 3px 10px; border-radius: 999px; margin-bottom: 8px; }
+    section h2 { margin: 0 0 4px; font-size: 22px; }
+    section h3 { margin: 24px 0 8px; font-size: 16px; }
+    .question { margin: 0 0 12px; color: var(--muted); }
+    .takeaway { background: #f9fafb; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px; margin: 0 0 16px; }
+    .chart { width: 100%; height: 380px; }
+    .empty { background: #fff; border: 1px dashed var(--line); border-radius: 14px; padding: 40px 24px; text-align: center; color: var(--muted); }
+    .banner { background: #fee2e2; color: #991b1b; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+    .note { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px 14px; margin-top: 16px; font-size: 14px; color: #78350f; }
+    .table-wrap { overflow-x: auto; }
+    table.conv { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.conv th, table.conv td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--line); }
+    table.conv th:first-child, table.conv td:first-child { text-align: left; }
+    table.conv th { font-size: 12px; color: var(--muted); font-weight: 600; }
+    table.conv td.left { text-align: left; }
+    table.conv td.best { font-weight: 700; color: #15803d; background: #f0fdf4; }
+    .sub { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .badge.grow { background: #dcfce7; color: #166534; }
+    .badge.keep { background: #dbeafe; color: #1e40af; }
+    .badge.review { background: #fef3c7; color: #92400e; }
+    .badge.check { background: #ede9fe; color: #5b21b6; }
+    .badge.cut { background: #fee2e2; color: #991b1b; }
+    .how { color: var(--muted); font-size: 14px; margin: 16px 0 0; }
+    .d { display: block; font-size: 12px; font-weight: 700; }
+    .d.up { color: #15803d; } .d.down { color: #b91c1c; } .d.flat { color: var(--muted); font-weight: 400; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 8px; }
+    .tile { background: #f9fafb; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+    .tile b { display: block; font-size: 28px; }
+    .tile span { color: var(--muted); font-size: 13px; }
+    .tile.removed b { color: #b91c1c; } .tile.clean b { color: #15803d; }
+    details { margin-top: 16px; font-size: 14px; }
+    details summary { cursor: pointer; font-weight: 600; color: #15803d; }
+    details ul { color: var(--muted); padding-left: 20px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+    .filters select, .filters input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; background: #fff; color: var(--text); }
+    .filters input { flex: 1; min-width: 160px; }
+    .scroll { max-height: 560px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+    .scroll table.conv { min-width: 760px; }
+    .scroll table.conv thead th { position: sticky; top: 0; background: #f9fafb; cursor: pointer; white-space: nowrap; z-index: 1; }
+    .scroll table.conv td.left { white-space: nowrap; }
+    .count { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+    .warn { color: #b45309; font-size: 12px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Marketing Performance Dashboard</h1>
+      <p>Which lead sources are worth your budget? Every number below is shown per source, so you can compare them side by side.</p>
+      <div class="meta" id="meta">Loading…</div>
+    </div>
+  </header>
+
+  <div class="filterbar">
+    <div class="wrap">
+      <label>Period <select id="period"></select></label>
+      <label>Compare with <select id="compare-with"></select></label>
+      <span class="hint" id="filter-note"></span>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <div class="banner" id="check-banner" hidden></div>
+    <div class="empty" id="empty" hidden>
+      <h2>No leads in this period</h2>
+      <p id="empty-text"></p>
+    </div>
+
+    <div id="content">
+      <section id="volume">
+        <span class="step">1 · Volume</span>
+        <h2>How many leads did each source bring?</h2>
+        <p class="question">More leads means more chances, but it does not mean better leads. The next sections show what happened to them.</p>
+        <p class="takeaway" id="volume-takeaway"></p>
+        <div class="chart" id="chart-volume"></div>
+      </section>
+
+      <section id="pipeline">
+        <span class="step">2 · Pipeline</span>
+        <h2>Where are the leads from each source right now?</h2>
+        <p class="question">Each bar is one source, split by pipeline stage. Blue stages are still moving forward, green is closed, and gray, orange and red are leads that dropped out. The number in brackets is the source's total leads, and each bar adds up to it.</p>
+        <p class="takeaway" id="pipeline-takeaway"></p>
+        <div class="chart" id="chart-pipeline" style="height: 520px"></div>
+      </section>
+
+      <section id="conversion">
+        <span class="step">3 · Conversion</span>
+        <h2>How many leads turn into customers?</h2>
+        <p class="question">Each funnel follows one source. <b>Lead</b> = everyone who came in. <b>Qualified</b> = not disqualified. <b>Call booked</b> = reached a booked call. <b>Closed</b> = deal won. All funnels use the same scale, so a bigger funnel means more leads.</p>
+        <p class="takeaway" id="conversion-takeaway"></p>
+        <div class="chart" id="chart-funnel"></div>
+        <h3>The same numbers as a table</h3>
+        <div class="table-wrap" id="conversion-table"></div>
+      </section>
+
+      <section id="revenue">
+        <span class="step">4 · Revenue</span>
+        <h2>How much money did each source bring in?</h2>
+        <p class="question">Revenue is the total value of won deals, shown per source and sorted from highest to lowest. Hover over a bar to see the number of won deals and the revenue per lead.</p>
+        <p class="takeaway" id="revenue-takeaway"></p>
+        <div class="chart" id="chart-revenue"></div>
+        <div class="note" id="revenue-note"></div>
+      </section>
+
+      <section id="budget">
+        <span class="step">5 · Budget</span>
+        <h2>Where should next month's budget go?</h2>
+        <p class="question">Sources are ranked by revenue per lead: how much money an average lead from that source brings in.</p>
+        <p class="takeaway" id="budget-takeaway"></p>
+        <div class="table-wrap" id="budget-table"></div>
+        <p class="how" id="budget-how"></p>
+      </section>
+
+      <section id="compare" hidden>
+        <span class="step">Comparison</span>
+        <h2 id="compare-title"></h2>
+        <p class="question">Each source is compared with itself in the other month. Green means better, red means worse.</p>
+        <p class="takeaway" id="compare-takeaway"></p>
+        <div class="table-wrap" id="compare-table"></div>
+      </section>
+
+      <section id="quality">
+        <span class="step">6 · Data quality</span>
+        <h2>Can I trust these numbers?</h2>
+        <p class="question">The data comes from a shared system, so some records had to be removed before counting. Everything above uses only the clean records. The removed-record counts below cover all the data, not only the selected period.</p>
+        <p class="takeaway" id="quality-takeaway"></p>
+        <div class="tiles" id="quality-tiles"></div>
+        <h3>What was removed, and why</h3>
+        <div class="table-wrap" id="quality-removed"></div>
+        <h3>Records kept, but with a value we do not trust (selected period)</h3>
+        <div class="table-wrap" id="quality-flagged"></div>
+        <details id="quality-checks"></details>
+      </section>
+
+      <section id="leads">
+        <span class="step">7 · Lead details</span>
+        <h2>Every lead, with its source and dates</h2>
+        <p class="question">Use the filters to look at one source, stage or status. Click a column title to sort by it. Click it again to reverse the order.</p>
+        <div class="filters">
+          <select id="leads-source"><option value="">All sources</option></select>
+          <select id="leads-stage"><option value="">All stages</option></select>
+          <select id="leads-status">
+            <option value="">All statuses</option>
+            <option value="open">open</option>
+            <option value="won">won</option>
+            <option value="lost">lost</option>
+            <option value="abandoned">abandoned</option>
+          </select>
+          <input id="leads-search" type="search" placeholder="Search by name…" />
+        </div>
+        <p class="count" id="leads-count"></p>
+        <div class="scroll" id="leads-table"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // ---------- helpers ----------
+    const $ = (id) => document.getElementById(id);
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const fmt = (n) => Number(n).toLocaleString("en-US");
+    const pc = (v) => (v == null ? "–" : v + "%");
+    const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+    const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const dateOrDash = (d) => (d ? fmtDate(d) : "–");
+    const monthLabel = (key) => new Date(key + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+
+    // One fixed color per source, so a source looks the same everywhere
+    const COLORS = {
+      "Billboard": "#4f46e5", "Webinar": "#0ea5e9", "Instagram Ad": "#ec4899",
+      "LinkedIn Outreach": "#14b8a6", "Referral": "#f59e0b", "Google Search": "#22c55e",
+      "Cold Email": "#8b5cf6", "Website Form": "#ef4444", "Facebook Ad": "#64748b",
+      "Unknown source": "#9ca3af",
+    };
+    const color = (s) => COLORS[s] || "#9ca3af";
+
+    const charts = {};
+    const setChart = (id, option) => {
+      if (!charts[id]) charts[id] = echarts.init($(id));
+      charts[id].setOption(option, true);
+      charts[id].resize();
+    };
+    window.addEventListener("resize", () => Object.values(charts).forEach((c) => c.resize()));
+
+    // Funnel logic: which stages mean "a call was booked"
+    const BOOKED = new Set(["Booked call", "Follow Up", "No Show", "Cancelled", "Closed"]);
+
+    let DATA = null;
+    let period = "all";
+    let compareTo = "";
+
+    const leadsFor = (p) =>
+      p === "all" ? DATA.leads : DATA.leads.filter((l) => l.createdAt && l.createdAt.startsWith(p));
+
+    // Numbers per source, calculated in the browser for any set of leads
+    function aggregate(leads) {
+      const sources = [...new Set(leads.map((l) => l.source))];
+      return sources.map((source) => {
+        const rows = leads.filter((l) => l.source === source);
+        const stages = Object.fromEntries(DATA.stageOrder.map((s) => [s, rows.filter((r) => r.stage === s).length]));
+        const n = rows.length;
+        const qualified = rows.filter((r) => r.stage !== "Disqualified").length;
+        const booked = rows.filter((r) => BOOKED.has(r.stage)).length;
+        const closed = rows.filter((r) => r.stage === "Closed").length;
+        const won = rows.filter((r) => r.status === "won").length;
+        const revenue = rows.reduce((sum, r) => sum + (r.revenueValue || 0), 0);
+        const uncountedValue = rows
+          .filter((r) => r.status === "won" && r.valueFlag === "Suspiciously high value")
+          .reduce((sum, r) => sum + r.value, 0);
+        return {
+          source, leads: n, stages,
+          funnel: { leads: n, qualified, booked, closed },
+          conversion: {
+            leadToQualified: pct(qualified, n),
+            qualifiedToBooked: pct(booked, qualified),
+            bookedToClosed: pct(closed, booked),
+            leadToClosed: pct(closed, n),
+          },
+          won, revenue,
+          revenuePerLead: n ? Math.round(revenue / n) : 0,
+          uncountedValue,
+        };
+      }).sort((a, b) => b.revenue - a.revenue);
+    }
+
+    // ---------- 1. VOLUME ----------
+    function renderVolume(src) {
+      const arr = [...src].sort((a, b) => b.leads - a.leads);
+      const top = arr[0], low = arr.at(-1);
+      $("volume-takeaway").textContent =
+        `${top.source} brought the most leads (${top.leads}). ${low.source} brought the fewest (${low.leads}).`;
+      setChart("chart-volume", {
+        tooltip: { trigger: "item", formatter: (p) => `${p.name}: ${p.value} leads` },
+        grid: { left: 10, right: 50, top: 10, bottom: 10, containLabel: true },
+        xAxis: { type: "value", show: false },
+        yAxis: { type: "category", inverse: true, data: arr.map((s) => s.source),
+          axisLine: { show: false }, axisTick: { show: false }, axisLabel: { fontSize: 14, color: "#1f2937" } },
+        series: [{
+          type: "bar", barWidth: 24,
+          data: arr.map((s) => ({ value: s.leads, itemStyle: { color: color(s.source), borderRadius: [0, 6, 6, 0] } })),
+          label: { show: true, position: "right", fontSize: 14, fontWeight: "bold" },
+        }],
+      });
+    }
+
+    // ---------- 2. PIPELINE ----------
+    const STAGE_ORDER = ["Qualified Opt In", "Follow Up", "Booked call", "No Show", "Cancelled", "Closed", "Disqualified", "Lost"];
+    const STAGE_COLORS = {
+      "Qualified Opt In": "#93c5fd", "Follow Up": "#60a5fa", "Booked call": "#3b82f6",
+      "No Show": "#fbbf24", "Cancelled": "#fb923c", "Closed": "#16a34a",
+      "Disqualified": "#9ca3af", "Lost": "#ef4444",
+    };
+    const DARK_TEXT = new Set(["Qualified Opt In", "Follow Up", "No Show", "Cancelled"]);
+    function renderPipeline(src) {
+      const stages = [
+        ...STAGE_ORDER.filter((s) => DATA.stageOrder.includes(s)),
+        ...DATA.stageOrder.filter((s) => !STAGE_ORDER.includes(s)),
+      ];
+      const arr = [...src].sort((a, b) => b.leads - a.leads);
+      const mostClosed = [...src].sort((a, b) => b.stages["Closed"] - a.stages["Closed"]);
+      $("pipeline-takeaway").textContent =
+        `${mostClosed[0].source} has the most leads in the Closed stage (${mostClosed[0].stages["Closed"]}). ` +
+        `${mostClosed.at(-1).source} has the fewest (${mostClosed.at(-1).stages["Closed"]}).`;
+      setChart("chart-pipeline", {
+        tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+        legend: { top: 0, itemWidth: 14, itemHeight: 14, textStyle: { fontSize: 13 } },
+        grid: { left: 10, right: 20, top: 60, bottom: 10, containLabel: true },
+        xAxis: { type: "value", show: false },
+        yAxis: { type: "category", inverse: true, data: arr.map((s) => `${s.source} (${s.leads})`),
+          axisLine: { show: false }, axisTick: { show: false }, axisLabel: { fontSize: 14, color: "#1f2937" } },
+        series: stages.map((stage) => ({
+          name: stage, type: "bar", stack: "total", barWidth: 28,
+          itemStyle: { color: STAGE_COLORS[stage] || "#9ca3af" },
+          label: { show: true, fontSize: 12, fontWeight: "bold",
+            color: DARK_TEXT.has(stage) ? "#1f2937" : "#ffffff",
+            formatter: (p) => (p.value > 0 ? p.value : "") },
+          data: arr.map((s) => s.stages[stage] || 0),
+        })),
+      });
+    }
+
+    // ---------- 3. CONVERSION ----------
+    const FUNNEL_STEPS = [
+      { key: "leads", name: "Lead", color: "#3b82f6" },
+      { key: "qualified", name: "Qualified", color: "#6366f1" },
+      { key: "booked", name: "Call booked", color: "#8b5cf6" },
+      { key: "closed", name: "Closed", color: "#16a34a" },
+    ];
+    function renderConversion(src) {
+      const byConv = [...src].sort((a, b) => (b.conversion.leadToClosed ?? 0) - (a.conversion.leadToClosed ?? 0));
+      const leadCounts = src.map((s) => s.leads);
+      const maxLeads = Math.max(...leadCounts);
+      const best = byConv[0], worst = byConv.at(-1);
+      $("conversion-takeaway").textContent =
+        `${best.source} turns the most leads into closed deals (${pc(best.conversion.leadToClosed)}). ` +
+        `${worst.source} turns the fewest (${pc(worst.conversion.leadToClosed)}). ` +
+        `Careful: each source has only ${Math.min(...leadCounts)} to ${maxLeads} leads, so small gaps can be chance.`;
+
+      const COLS = 3, CELL = 215, TOP = 40;
+      const rowsN = Math.ceil(byConv.length / COLS);
+      const colW = 100 / COLS;
+      $("chart-funnel").style.height = TOP + rowsN * CELL + "px";
+      setChart("chart-funnel", {
+        tooltip: { trigger: "item", formatter: (p) => `${esc(p.seriesName)} · ${p.name}: ${p.value}` },
+        legend: { top: 0, data: FUNNEL_STEPS.map((s) => s.name), itemWidth: 14, itemHeight: 14, textStyle: { fontSize: 13 } },
+        title: byConv.map((s, i) => ({
+          text: s.source, subtext: `${pc(s.conversion.leadToClosed)} of leads closed`,
+          left: (i % COLS) * colW + colW / 2 + "%", top: TOP + Math.floor(i / COLS) * CELL, textAlign: "center",
+          textStyle: { fontSize: 15, fontWeight: "bold", color: "#1f2937" },
+          subtextStyle: { fontSize: 12, color: "#6b7280" },
+        })),
+        series: byConv.map((s, i) => ({
+          type: "funnel", name: s.source,
+          left: (i % COLS) * colW + 2 + "%", width: colW - 4 + "%",
+          top: TOP + Math.floor(i / COLS) * CELL + 46, height: CELL - 60,
+          min: 0, max: maxLeads, minSize: "25%", maxSize: "100%", sort: "none", gap: 2,
+          label: { show: true, position: "inside", formatter: "{c}", fontSize: 13, fontWeight: "bold", color: "#ffffff" },
+          labelLine: { show: false },
+          data: FUNNEL_STEPS.map((st) => ({ name: st.name, value: s.funnel[st.key], itemStyle: { color: st.color, borderWidth: 0 } })),
+        })),
+      });
+
+      const TABLE_COLS = [
+        { label: "Lead → Qualified", conv: "leadToQualified", from: "leads", to: "qualified" },
+        { label: "Qualified → Call booked", conv: "qualifiedToBooked", from: "qualified", to: "booked" },
+        { label: "Call booked → Closed", conv: "bookedToClosed", from: "booked", to: "closed" },
+        { label: "Lead → Closed (overall)", conv: "leadToClosed", from: "leads", to: "closed" },
+      ];
+      const bestOf = {};
+      TABLE_COLS.forEach((c) => { bestOf[c.conv] = Math.max(...byConv.map((s) => s.conversion[c.conv] ?? -1)); });
+      $("conversion-table").innerHTML =
+        `<table class="conv"><thead><tr><th>Source</th><th>Leads</th>${TABLE_COLS.map((c) => `<th>${c.label}</th>`).join("")}</tr></thead><tbody>` +
+        byConv.map((s) =>
+          `<tr><td><span class="dot" style="background:${color(s.source)}"></span>${esc(s.source)}</td><td>${s.leads}</td>` +
+          TABLE_COLS.map((c) => {
+            const v = s.conversion[c.conv];
+            const isBest = v != null && v === bestOf[c.conv];
+            return `<td class="${isBest ? "best" : ""}">${pc(v)}<span class="sub">${s.funnel[c.to]} of ${s.funnel[c.from]}</span></td>`;
+          }).join("") + `</tr>`
+        ).join("") + `</tbody></table>`;
+    }
+
+    // ---------- 4. REVENUE ----------
+    function renderRevenue(src) {
+      const arr = [...src].sort((a, b) => b.revenue - a.revenue);
+      const top = arr[0], low = arr.at(-1);
+      const bestPerLead = [...src].sort((a, b) => b.revenuePerLead - a.revenuePerLead)[0];
+      $("revenue-takeaway").textContent =
+        `${top.source} brought in the most revenue (${fmt(top.revenue)}). ` +
+        `${low.source} brought in the least (${fmt(low.revenue)}). ` +
+        `Per lead, ${bestPerLead.source} is the strongest (${fmt(bestPerLead.revenuePerLead)} per lead).`;
+      setChart("chart-revenue", {
+        tooltip: { trigger: "item", formatter: (p) =>
+          `<b>${esc(p.name)}</b><br/>Revenue: ${fmt(p.value)}<br/>Won deals: ${p.data.won}<br/>Revenue per lead: ${fmt(p.data.perLead)}` },
+        grid: { left: 10, right: 80, top: 10, bottom: 10, containLabel: true },
+        xAxis: { type: "value", show: false },
+        yAxis: { type: "category", inverse: true, data: arr.map((s) => s.source),
+          axisLine: { show: false }, axisTick: { show: false }, axisLabel: { fontSize: 14, color: "#1f2937" } },
+        series: [{
+          type: "bar", barWidth: 24,
+          data: arr.map((s) => ({ value: s.revenue, won: s.won, perLead: s.revenuePerLead,
+            itemStyle: { color: color(s.source), borderRadius: [0, 6, 6, 0] } })),
+          label: { show: true, position: "right", fontSize: 14, fontWeight: "bold", formatter: (p) => fmt(p.value) },
+        }],
+      });
+      const skipped = src.filter((s) => s.uncountedValue > 0);
+      const noteEl = $("revenue-note");
+      if (skipped.length) {
+        noteEl.style.display = "";
+        noteEl.innerHTML =
+          `<b>What is not counted:</b> ${skipped.length} won deal${skipped.length > 1 ? "s" : ""} (` +
+          skipped.map((s) => `${esc(s.source)}: ${fmt(s.uncountedValue)}`).join(", ") +
+          `) were left out because each value is far above the typical deal (about ${fmt(DATA.dataQuality.medianDealValue)}) and looks like an entry error. ` +
+          `Once the real value is confirmed, the revenue of ${skipped.length > 1 ? "these sources" : "this source"} would go up.`;
+      } else {
+        noteEl.style.display = "none";
+      }
+    }
+
+    // ---------- 5. BUDGET ----------
+    const ADVICE = {
+      grow: { label: "Put more budget here", cls: "grow" },
+      keep: { label: "Keep as is", cls: "keep" },
+      review: { label: "Review", cls: "review" },
+      check: { label: "Check first", cls: "check" },
+      cut: { label: "Test or reduce", cls: "cut" },
+    };
+    function renderBudget(src, leads) {
+      const totalRevenue = src.reduce((a, s) => a + s.revenue, 0);
+      const avgPerLead = totalRevenue / leads.length;
+      const adviceFor = (s) => {
+        if (!avgPerLead) return "review";
+        const ratio = s.revenuePerLead / avgPerLead;
+        if (ratio >= 1.5) return "grow";
+        if (s.uncountedValue > 0 && ratio < 0.75) return "check";
+        if (ratio >= 0.75) return "keep";
+        if (ratio >= 0.4) return "review";
+        return "cut";
+      };
+      const arr = src.map((s) => ({ ...s, advice: adviceFor(s) })).sort((a, b) => b.revenuePerLead - a.revenuePerLead);
+      const names = (k) => arr.filter((s) => s.advice === k).map((s) => s.source);
+      const list = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.at(-1) : a[0]);
+      const parts = [];
+      if (names("grow").length) parts.push(`Put more budget into ${list(names("grow"))}.`);
+      if (names("review").length) parts.push(`Review ${list(names("review"))}.`);
+      if (names("cut").length) parts.push(`Test or reduce ${list(names("cut"))}.`);
+      if (names("check").length) parts.push(`${list(names("check"))}: check the large won deal that is not counted before deciding.`);
+      $("budget-takeaway").textContent = parts.join(" ") || "No source stands out clearly in this period.";
+
+      $("budget-table").innerHTML =
+        `<table class="conv"><thead><tr><th>Source</th><th>Leads</th><th>Won deals</th><th>Revenue</th>` +
+        `<th>Revenue per lead<span class="sub">total revenue ÷ all leads</span></th><th>Advice</th></tr></thead><tbody>` +
+        arr.map((s) =>
+          `<tr><td><span class="dot" style="background:${color(s.source)}"></span>${esc(s.source)}</td>` +
+          `<td>${s.leads}</td><td>${s.won}</td><td>${fmt(s.revenue)}</td><td>${fmt(s.revenuePerLead)}</td>` +
+          `<td style="text-align:left"><span class="badge ${ADVICE[s.advice].cls}">${ADVICE[s.advice].label}</span></td></tr>`
+        ).join("") + `</tbody></table>`;
+
+      $("budget-how").innerHTML =
+        `<b>How to read this:</b> the average lead brings in about ${fmt(Math.round(avgPerLead))}. ` +
+        `A source far above that earns more budget, and one far below it needs a closer look. ` +
+        `There is no ad spend data, so this page cannot show cost per lead or return on investment. ` +
+        `Each source has only ${Math.min(...src.map((s) => s.leads))} to ${Math.max(...src.map((s) => s.leads))} leads, so treat this as guidance, not proof. ` +
+        `Sources like Referral may not take ad budget at all, so for them read the advice as effort, not spend.`;
+    }
+
+    // ---------- COMPARISON (month vs month, per source) ----------
+    function renderCompare(src) {
+      const sec = $("compare");
+      if (!compareTo || period === "all") { sec.hidden = true; return; }
+      const prevSrc = aggregate(leadsFor(compareTo));
+      const names = [...new Set([...src.map((s) => s.source), ...prevSrc.map((s) => s.source)])];
+      const zero = (source) => ({ source, leads: 0, won: 0, revenue: 0, conversion: { leadToClosed: null }, funnel: { closed: 0 } });
+      const cur = (n) => src.find((s) => s.source === n) || zero(n);
+      const prev = (n) => prevSrc.find((s) => s.source === n) || zero(n);
+
+      const chg = (c, p) => {
+        if (c === 0 && p === 0) return '<span class="d flat">–</span>';
+        if (p === 0) return '<span class="d up">▲ new</span>';
+        const v = Math.round(((c - p) / p) * 100);
+        if (v === 0) return '<span class="d flat">no change</span>';
+        return `<span class="d ${v > 0 ? "up" : "down"}">${v > 0 ? "▲" : "▼"} ${Math.abs(v)}%</span>`;
+      };
+      const chgPts = (c, p) => {
+        if (c == null || p == null) return '<span class="d flat">–</span>';
+        const v = Math.round((c - p) * 10) / 10;
+        if (v === 0) return '<span class="d flat">no change</span>';
+        return `<span class="d ${v > 0 ? "up" : "down"}">${v > 0 ? "▲" : "▼"} ${Math.abs(v)} pts</span>`;
+      };
+      const cell = (c, p, d, f = fmt) => `<td><b>${f(c)}</b><span class="sub">was ${f(p)}</span>${d}</td>`;
+
+      $("compare-title").textContent = `Comparison: ${monthLabel(period)} vs ${monthLabel(compareTo)}`;
+
+      let biggest = null;
+      names.forEach((n) => {
+        const diff = cur(n).revenue - prev(n).revenue;
+        if (!biggest || Math.abs(diff) > Math.abs(biggest.diff)) biggest = { n, diff };
+      });
+      $("compare-takeaway").textContent = biggest && biggest.diff !== 0
+        ? `${biggest.n} changed the most in revenue: ${biggest.diff > 0 ? "up" : "down"} ${fmt(Math.abs(biggest.diff))} compared with ${monthLabel(compareTo)}.`
+        : `Revenue is the same as in ${monthLabel(compareTo)} for every source.`;
+
+      names.sort((a, b) => cur(b).revenue - cur(a).revenue);
+      $("compare-table").innerHTML =
+        `<table class="conv"><thead><tr><th>Source</th><th>Leads</th><th>Closed deals</th><th>Lead → Closed</th><th>Revenue</th></tr></thead><tbody>` +
+        names.map((n) => {
+          const c = cur(n), p = prev(n);
+          return `<tr><td><span class="dot" style="background:${color(n)}"></span>${esc(n)}</td>` +
+            cell(c.leads, p.leads, chg(c.leads, p.leads)) +
+            cell(c.funnel.closed, p.funnel.closed, chg(c.funnel.closed, p.funnel.closed)) +
+            cell(c.conversion.leadToClosed, p.conversion.leadToClosed, chgPts(c.conversion.leadToClosed, p.conversion.leadToClosed), pc) +
+            cell(c.revenue, p.revenue, chg(c.revenue, p.revenue)) + `</tr>`;
+        }).join("") + `</tbody></table>`;
+      sec.hidden = false;
+    }
+
+    // ---------- 6. DATA QUALITY ----------
+    function renderQuality(leads) {
+      const dq = DATA.dataQuality;
+      const removedTotal = dq.rawRecords - dq.cleanRecords;
+      $("quality-takeaway").textContent =
+        `${removedTotal} of ${dq.rawRecords} records were removed. The ${dq.cleanRecords} clean records are the only ones used in every chart and number on this page.`;
+      const flagged = leads.filter((l) => l.valueFlag);
+      $("quality-tiles").innerHTML =
+        `<div class="tile"><b>${dq.rawRecords}</b><span>Records found in the pipeline</span></div>` +
+        `<div class="tile removed"><b>−${removedTotal}</b><span>Records removed</span></div>` +
+        `<div class="tile clean"><b>${dq.cleanRecords}</b><span>Clean records used</span></div>` +
+        `<div class="tile"><b>${flagged.length}</b><span>Deals with a value we did not trust (selected period)</span></div>`;
+
+      const REASONS = [
+        { key: "Demo/sandbox filler data", label: "Demo / filler records", why: "Sample records created in bulk. They all sat in the Disqualified stage with statuses that contradicted it (some were marked won)." },
+        { key: "Test record", label: "Test lead", why: "A lead created to test a form, not a real person." },
+        { key: "Not the agency's data (no dash-project tag)", label: "Not this agency's data", why: "A record without this agency's tag, with a different email type and no source. It looks like it belongs to someone else sharing the system." },
+        { key: "Duplicate contact", label: "Duplicate contacts", why: "The same person appearing twice. The earliest record is kept." },
+        { key: "Unknown pipeline stage", label: "Unknown stage", why: "A record in a stage that is not part of this pipeline." },
+      ];
+      const known = new Set(REASONS.map((r) => r.key));
+      Object.keys(dq.removedByReason).filter((k) => !known.has(k)).forEach((k) => REASONS.push({ key: k, label: k, why: "" }));
+      $("quality-removed").innerHTML =
+        `<table class="conv"><thead><tr><th>Reason</th><th>Records</th><th>Why we removed them</th></tr></thead><tbody>` +
+        REASONS.map((r) => `<tr><td>${esc(r.label)}</td><td>${dq.removedByReason[r.key] || 0}</td><td class="left">${esc(r.why)}</td></tr>`).join("") +
+        `<tr><td><b>Total removed</b></td><td><b>${removedTotal}</b></td><td></td></tr></tbody></table>`;
+
+      $("quality-flagged").innerHTML = flagged.length
+        ? `<table class="conv"><thead><tr><th>Lead</th><th>Source</th><th>Stage</th><th>Status</th><th>Value in the system</th><th>What we did</th></tr></thead><tbody>` +
+          flagged.map((l) =>
+            `<tr><td>${esc(l.name)}</td><td class="left">${esc(l.source)}</td><td class="left">${esc(l.stage)}</td><td class="left">${esc(l.status)}</td><td>${fmt(l.value)}</td>` +
+            `<td class="left">${l.valueFlag === "Suspiciously high value" ? "Kept as a lead. Value not counted in revenue." : "Counted as closed, with no revenue."}</td></tr>`
+          ).join("") + `</tbody></table>`
+        : `<p class="question">No suspicious values found in this period.</p>`;
+
+      $("quality-checks").innerHTML =
+        `<summary>✓ ${DATA.checks.length} automatic checks passed (click to see them)</summary>` +
+        `<ul>${DATA.checks.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+    }
+
+    // ---------- 7. LEAD DETAILS ----------
+    const LEAD_COLS = [
+      { key: "name", label: "Lead" }, { key: "source", label: "Source" }, { key: "stage", label: "Stage" },
+      { key: "status", label: "Status" }, { key: "value", label: "Deal value" },
+      { key: "createdAt", label: "Created" }, { key: "lastStageChangeAt", label: "Last stage change" },
+    ];
+    let sortKey = "createdAt", sortDir = -1;
+    const valueCell = (l) => {
+      if (l.valueFlag === "Suspiciously high value") return `${fmt(l.value)}<span class="warn">⚠ not counted</span>`;
+      if (l.valueFlag === "Won deal with no value") return `–<span class="warn">⚠ won, no value</span>`;
+      return l.value ? fmt(l.value) : "–";
+    };
+    function renderLeadTable(leads) {
+      const stageIdx = Object.fromEntries(DATA.stageOrder.map((s, i) => [s, i]));
+      const q = $("leads-search").value.trim().toLowerCase();
+      const rows = leads
+        .filter((l) =>
+          (!$("leads-source").value || l.source === $("leads-source").value) &&
+          (!$("leads-stage").value || l.stage === $("leads-stage").value) &&
+          (!$("leads-status").value || l.status === $("leads-status").value) &&
+          (!q || l.name.toLowerCase().includes(q)))
+        .sort((a, b) => {
+          let x = a[sortKey], y = b[sortKey];
+          if (sortKey === "stage") { x = stageIdx[x]; y = stageIdx[y]; }
+          const cmp = typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""));
+          return cmp * sortDir;
+        });
+      $("leads-count").textContent = `Showing ${rows.length} of ${leads.length} leads`;
+      const arrow = (k) => (k === sortKey ? (sortDir === 1 ? " ▲" : " ▼") : "");
+      $("leads-table").innerHTML =
+        `<table class="conv"><thead><tr>` +
+        LEAD_COLS.map((c) => `<th data-key="${c.key}" style="text-align:${c.key === "value" ? "right" : "left"}">${c.label}${arrow(c.key)}</th>`).join("") +
+        `</tr></thead><tbody>` +
+        rows.map((l) =>
+          `<tr><td class="left">${esc(l.name)}</td>` +
+          `<td class="left"><span class="dot" style="background:${color(l.source)}"></span>${esc(l.source)}</td>` +
+          `<td class="left">${esc(l.stage)}</td><td class="left">${esc(l.status)}</td>` +
+          `<td>${valueCell(l)}</td><td class="left">${dateOrDash(l.createdAt)}</td><td class="left">${dateOrDash(l.lastStageChangeAt)}</td></tr>`
+        ).join("") + `</tbody></table>`;
+    }
+
+    // ---------- MAIN: filters + render ----------
+    function updateCompareOptions(months) {
+      const sel = $("compare-with");
+      sel.innerHTML = "";
+      sel.add(new Option("None", ""));
+      if (period === "all") {
+        sel.disabled = true;
+        $("filter-note").textContent = "Pick a month to compare it with another month.";
+        return;
+      }
+      const others = months.filter((m) => m !== period);
+      others.forEach((m) => sel.add(new Option(monthLabel(m), m)));
+      sel.disabled = others.length === 0;
+      sel.value = others.includes(compareTo) ? compareTo : "";
+      compareTo = sel.value;
+      $("filter-note").textContent = others.length === 0
+        ? "No other month yet. New months appear here automatically when new leads arrive."
+        : "";
+    }
+
+    function render() {
+      const leads = leadsFor(period);
+      const empty = leads.length === 0;
+      $("empty").hidden = !empty;
+      $("content").hidden = empty;
+      $("check-banner").hidden = true;
+
+      const dates = leads.map((l) => l.createdAt).filter(Boolean).sort();
+      let periodText;
+      if (period !== "all") periodText = `Leads created in ${monthLabel(period)}`;
+      else if (!dates.length) periodText = "No leads";
+      else if (fmtDate(dates[0]) === fmtDate(dates.at(-1))) periodText = `Leads created on ${fmtDate(dates[0])}`;
+      else periodText = `Leads created ${fmtDate(dates[0])} to ${fmtDate(dates.at(-1))}`;
+      $("meta").textContent = `${periodText}  ·  Last updated: ${fmtDate(DATA.generatedAt)}`;
+
+      if (empty) {
+        $("empty-text").textContent = `No leads were created in ${monthLabel(period)}. Pick another period above.`;
+        return;
+      }
+      const src = aggregate(leads);
+
+      // Consistency check: stage counts must add up to each source's leads, and sources to the total
+      const bad = src.filter((s) => Object.values(s.stages).reduce((a, b) => a + b, 0) !== s.leads);
+      if (bad.length || src.reduce((a, s) => a + s.leads, 0) !== leads.length) {
+        $("check-banner").textContent = "Warning: the stage counts do not add up to the totals for this period. Do not rely on these numbers.";
+        $("check-banner").hidden = false;
+      }
+
+      renderVolume(src);
+      renderPipeline(src);
+      renderConversion(src);
+      renderRevenue(src);
+      renderBudget(src, leads);
+      renderCompare(src);
+      renderQuality(leads);
+      renderLeadTable(leads);
+    }
+
+    fetch("data.json")
+      .then((r) => r.json())
+      .then((data) => {
+        DATA = data;
+        const months = [...new Set(data.leads.map((l) => l.createdAt && l.createdAt.slice(0, 7)).filter(Boolean))].sort().reverse();
+
+        const periodSel = $("period");
+        periodSel.add(new Option("All time", "all"));
+        months.forEach((m) => periodSel.add(new Option(monthLabel(m), m)));
+
+        [...new Set(data.leads.map((l) => l.source))].sort().forEach((s) => $("leads-source").add(new Option(s, s)));
+        data.stageOrder.forEach((s) => $("leads-stage").add(new Option(s, s)));
+
+        periodSel.addEventListener("change", () => {
+          period = periodSel.value;
+          if (period === "all" || compareTo === period) compareTo = "";
+          updateCompareOptions(months);
+          render();
+        });
+        $("compare-with").addEventListener("change", (e) => {
+          compareTo = e.target.value;
+          render();
+          if (compareTo) $("compare").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+
+        ["leads-source", "leads-stage", "leads-status"].forEach((id) =>
+          $(id).addEventListener("change", () => renderLeadTable(leadsFor(period))));
+        $("leads-search").addEventListener("input", () => renderLeadTable(leadsFor(period)));
+        $("leads-table").addEventListener("click", (e) => {
+          const th = e.target.closest("th");
+          if (!th) return;
+          const key = th.dataset.key;
+          if (key === sortKey) sortDir = -sortDir;
+          else { sortKey = key; sortDir = key === "value" || key.endsWith("At") ? -1 : 1; }
+          renderLeadTable(leadsFor(period));
+        });
+
+        updateCompareOptions(months);
+        render();
+      })
+      .catch(() => { $("meta").textContent = "Could not load the data."; });
+  </script>
+</body>
+</html>
